@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Météo-Nature — Vos prévisions sauvages du jour.</title>
+
+  <!-- Polices expressives (avec repli système si hors-ligne) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet (carte interactive) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      --bg: #fff8e7;
+      --paper: #fffdf7;
+      --ink: #112218;
+      --green: #00c46a;
+      --green-dark: #008f4d;
+      --yellow: #ffd43b;
+      --coral: #ff5e3a;
+      --sky: #38bdf8;
+      --plum: #a78bfa;
+      --mint: #b8f7d4;
+      --peach: #ffd8c2;
+      --shadow: 5px 5px 0 var(--ink);
+      --shadow-sm: 3px 3px 0 var(--ink);
+      --border: 3px solid var(--ink);
+      --radius: 18px;
+      --radius-sm: 12px;
+      --display: 'Fraunces', Georgia, serif;
+      --sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(17, 34, 24, 0.11) 1.4px, transparent 1.4px);
+      background-size: 22px 22px;
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    h1, h2, h3, .display {
+      font-family: var(--display);
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+
+    button {
+      font-family: var(--sans);
+      cursor: pointer;
+      color: var(--ink);
+      border: var(--border);
+      background: var(--paper);
+      font-weight: 700;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+    }
+
+    button:focus-visible {
+      outline: 3px dashed var(--coral);
+      outline-offset: 3px;
+    }
+
+    .btn-punch {
+      box-shadow: var(--shadow);
+      border-radius: var(--radius-sm);
+      padding: 12px 20px;
+      font-size: 1rem;
+    }
+    .btn-punch:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--ink); }
+    .btn-punch:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+
+    .btn-sm {
+      box-shadow: var(--shadow-sm);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.88rem;
+    }
+    .btn-sm:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+    .btn-sm:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+    .btn-sm.active { background: var(--ink); color: var(--yellow); }
+
+    .hidden { display: none !important; }
+
+    /* ---------- ÉCRAN D'ACCUEIL ---------- */
+    .landing-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    .brand-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--yellow);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-bottom: 18px;
+      transform: rotate(-1deg);
+    }
+
+    .landing-hero {
+      background: var(--green);
+      border: var(--border);
+      box-shadow: 8px 8px 0 var(--ink);
+      border-radius: 26px;
+      padding: 36px 32px;
+      margin-bottom: 28px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-sun {
+      position: absolute;
+      right: -28px;
+      top: -28px;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: var(--yellow);
+      border: var(--border);
+      opacity: 0.95;
+    }
+
+    .landing-hero h1 {
+      font-size: clamp(2.4rem, 6vw, 4.4rem);
+      font-weight: 900;
+      position: relative;
+      z-index: 1;
+    }
+
+    .landing-slogan {
+      font-size: clamp(1.15rem, 2.5vw, 1.55rem);
+      font-weight: 700;
+      margin-top: 10px;
+      position: relative;
+      z-index: 1;
+      max-width: 680px;
+    }
+
+    .live-pill-landing {
+      margin-top: 18px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .dot-live {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--coral);
+      border: 2px solid var(--ink);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.35); }
+    }
+
+    .choices-heading {
+      font-size: 1.5rem;
+      margin-bottom: 14px;
+    }
+
+    .choices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 20px;
+    }
+
+    .choice-card {
+      text-align: left;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--paper);
+    }
+    .choice-card:hover { transform: translate(-3px, -3px); box-shadow: 8px 8px 0 var(--ink); }
+    .choice-card:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+    .choice-card.c-env { background: #e9ffd8; }
+    .choice-card.c-geo { background: #d6f3ff; }
+    .choice-card.c-both { background: #ffe4b5; }
+    .choice-card.selected-mode { outline: 4px solid var(--coral); outline-offset: 2px; }
+
+    .choice-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: var(--border);
+      background: var(--paper);
+      display: grid;
+      place-items: center;
+      font-size: 1.7rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .choice-card h3 { font-size: 1.45rem; }
+    .choice-card p { font-weight: 500; font-size: 0.96rem; }
+    .choice-tag {
+      margin-top: auto;
+      padding-top: 8px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Panneau de sélection d'environnement */
+    .env-drawer {
+      margin-top: 24px;
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: 7px 7px 0 var(--ink);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+
+    .env-drawer-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .env-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .env-tile {
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      text-align: left;
+    }
+    .env-tile span.e-ico { font-size: 1.6rem; }
+    .env-tile strong { font-size: 1rem; }
+    .env-tile small { font-weight: 500; font-size: 0.8rem; opacity: 0.85; }
+    .env-tile.active {
+      background: var(--yellow);
+      transform: translate(-2px, -2px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .drawer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-go {
+      background: var(--coral);
+      color: var(--paper);
+      font-size: 1.05rem;
+    }
+
+    .status-note {
+      font-size: 0.9rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--ink);
+      background: var(--mint);
+    }
+    .status-note.warn { background: var(--peach); }
+
+    /* ---------- PAGE DÉDIÉE (APP) ---------- */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: var(--yellow);
+      border-bottom: var(--border);
+      padding: 10px 18px;
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .topbar-brand h2 { font-size: 1.35rem; font-weight: 900; }
+    .topbar-brand p { font-size: 0.78rem; font-weight: 700; }
+
+    .clock-chip {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .app-wrap {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 20px 18px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* Bulletin principal */
+    .bulletin-card {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: 7px 7px 0 var(--ink);
+      border-radius: 24px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .bulletin-top-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      background: var(--bg);
+    }
+    .tag-pill.green { background: var(--mint); }
+    .tag-pill.sky { background: #cfefff; }
+    .tag-pill.coral { background: var(--peach); }
+    .tag-pill.plum { background: #e8ddff; }
+
+    .bulletin-title { font-size: clamp(1.6rem, 3.2vw, 2.3rem); margin-bottom: 8px; }
+    .bulletin-text { font-size: 1rem; font-weight: 500; margin-bottom: 16px; }
+
+    .score-panel {
+      background: var(--green);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .score-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .score-big {
+      font-family: var(--display);
+      font-size: 2.8rem;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .metric-box {
+      background: var(--paper);
+      border: 2px solid var(--ink);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+    }
+    .metric-box strong { display: block; font-size: 1.05rem; }
+
+    /* Barres de contrôle */
+    .control-bar {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius);
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .control-label {
+      font-weight: 700;
+      font-size: 0.86rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 4px;
+    }
+
+    select.punch-select {
+      font-family: var(--sans);
+      font-weight: 700;
+      border: var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      background: var(--yellow);
+      color: var(--ink);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+    }
+
+    /* Grille principale : Espèces + Carte */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .section-head h3 { font-size: 1.55rem; }
+
+    .species-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+
+    .species-card {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius-sm);
+      padding: 14px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-weight: 500;
+    }
+    .species-card:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+
+    .sp-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .sp-emoji {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 2px solid var(--ink);
+      display: grid;
+      place-items: center;
+      font-size: 1.45rem;
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+    .sp-score {
+      font-weight: 700;
+      font-size: 0.92rem;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 10px;
+      background: var(--mint);
+    }
+    .sp-score.mid { background: var(--yellow); }
+    .sp-score.low { background: #e8e6df; }
+
+    .sp-name { font-family: var(--display); font-size: 1.15rem; font-weight: 700; line-height: 1.15; }
+    .sp-latin { font-style: italic; font-size: 0.8rem; opacity: 0.78; }
+
+    .score-bar-track {
+      height: 10px;
+      border: 2px solid var(--ink);
+      border-radius: 999px;
+      background: #efeade;
+      overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%;
+      background: var(--green);
+      transition: width 0.25s ease;
+    }
+    .score-bar-fill.mid { background: var(--yellow); }
+    .score-bar-fill.low { background: #b5b2a8; }
+
+    .sp-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: auto;
+    }
+    .mini-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      padding: 1px 7px;
+      background: var(--bg);
+    }
+    .mini-badge.alert { background: var(--peach); }
+
+    /* Carte */
+    .map-card {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+      padding: 16px;
+      position: sticky;
+      top: 86px;
+    }
+    #map {
+      width: 100%;
+      height: 360px;
+      border: var(--border);
+      border-radius: var(--radius-sm);
+      background: #d8f0dc;
+      margin: 10px 0;
+      z-index: 1;
+    }
+    .map-info {
+      border: 2px solid var(--ink);
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      padding: 12px;
+      font-size: 0.9rem;
+    }
+    .map-info strong { display: block; font-size: 1rem; margin-bottom: 4px; }
+
+    .ethics-banner {
+      background: var(--plum);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-weight: 500;
+    }
+    .ethics-banner strong { font-size: 1.05rem; }
+
+    /* Modale fiche espèce */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 34, 24, 0.55);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+    .modal-card {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: 9px 9px 0 var(--ink);
+      border-radius: 22px;
+      max-width: 540px;
+      width: 100%;
+      padding: 24px;
+      max-height: 90vh;
+      overflow-y: auto;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      box-shadow: var(--shadow-sm);
+      font-size: 1.2rem;
+      background: var(--yellow);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding-right: 44px;
+      margin-bottom: 14px;
+    }
+    .modal-emoji {
+      width: 60px;
+      height: 60px;
+      border-radius: 16px;
+      border: var(--border);
+      background: var(--mint);
+      display: grid;
+      place-items: center;
+      font-size: 2rem;
+      flex-shrink: 0;
+    }
+    .modal-block {
+      border: 2px solid var(--ink);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      background: var(--bg);
+      margin-top: 12px;
+    }
+    .modal-block.ethic { background: var(--peach); }
+    .modal-block h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      border: var(--border);
+      border-style: dashed;
+      border-radius: var(--radius);
+      padding: 28px;
+      text-align: center;
+      background: var(--paper);
+      font-weight: 700;
+    }
+
+    @media (max-width: 920px) {
+      .bulletin-card { grid-template-columns: 1fr; }
+      .main-grid { grid-template-columns: 1fr; }
+      .map-card { position: static; }
+    }
+    @media (max-width: 560px) {
+      .landing-hero { padding: 26px 20px; }
+      .topbar-brand p { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================== ÉCRAN D'ACCUEIL ================== -->
+  <section id="landing-view" class="landing-wrap">
+    <div class="brand-ribbon">🌿 Prototype MVP • Picardie • 30 espèces</div>
+
+    <header class="landing-hero">
+      <div class="hero-sun" aria-hidden="true"></div>
+      <h1>Météo-Nature</h1>
+      <p class="landing-slogan">Vos prévisions sauvages du jour.</p>
+      <div class="live-pill-landing">
+        <span class="dot-live"></span>
+        <span id="landing-clock">Chargement de la date et de l'heure...</span>
+      </div>
+    </header>
+
+    <h2 class="choices-heading">Comment voulez-vous consulter votre bulletin ?</h2>
+
+    <div class="choices-grid">
+      <button type="button" class="choice-card c-env" id="choose-env">
+        <div class="choice-icon">🌳</div>
+        <h3>Mon environnement</h3>
+        <p>Choisissez où vous sortez : forêt, littoral, zone humide, jardin urbain, jardin rural ou champs.</p>
+        <span class="choice-tag">Choisir un ou plusieurs milieux →</span>
+      </button>
+
+      <button type="button" class="choice-card c-geo" id="choose-geo">
+        <div class="choice-icon">📍</div>
+        <h3>Mon emplacement</h3>
+        <p>Géolocalisation directe pour croiser la météo réelle Open-Meteo et l'heure du jour autour de vous.</p>
+        <span class="choice-tag">Lancer le bulletin autour de moi →</span>
+      </button>
+
+      <button type="button" class="choice-card c-both" id="choose-both">
+        <div class="choice-icon">🧭</div>
+        <h3>Les deux</h3>
+        <p>Le combo le plus précis : votre position GPS réelle + le type de milieu où vous mettez les bottes.</p>
+        <span class="choice-tag">Combiner GPS et environnement →</span>
+      </button>
+    </div>
+
+    <!-- Tiroir de choix d'environnement (ouvert pour "Mon environnement" ou "Les deux") -->
+    <div id="env-drawer" class="env-drawer hidden">
+      <div class="env-drawer-head">
+        <div>
+          <h3 id="drawer-title">Où allez-vous observer ?</h3>
+          <p style="font-size:0.92rem;font-weight:500;">Sélectionnez un ou plusieurs milieux (modifiable ensuite).</p>
+        </div>
+        <button type="button" class="btn-sm" id="btn-close-drawer">Fermer ×</button>
+      </div>
+
+      <div class="env-grid" id="landing-env-grid"></div>
+
+      <div class="drawer-actions">
+        <button type="button" class="btn-punch btn-go" id="btn-launch-drawer">Afficher mon bulletin →</button>
+        <span id="drawer-status" class="status-note hidden"></span>
+      </div>
+    </div>
+
+    <p id="landing-status" class="status-note hidden" style="margin-top:16px; display:inline-block;"></p>
+  </section>
+
+  <!-- ================== PAGE DÉDIÉE ================== -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button type="button" class="btn-sm" id="btn-home">← Accueil</button>
+          <div class="topbar-brand">
+            <h2>Météo-Nature</h2>
+            <p>Vos prévisions sauvages du jour.</p>
+          </div>
+        </div>
+        <div class="clock-chip">
+          <span id="app-moment-icon">☀️</span>
+          <span id="app-clock">--</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-wrap">
+      <!-- Bulletin quotidien -->
+      <section class="bulletin-card">
+        <div>
+          <div class="bulletin-top-tags" id="bulletin-tags"></div>
+          <h2 class="bulletin-title" id="bulletin-headline">Bulletin sauvage en préparation...</h2>
+          <p class="bulletin-text" id="bulletin-summary"></p>
+          <div class="control-row" id="active-status-row"></div>
+        </div>
+
+        <aside class="score-panel" id="score-panel">
+          <div class="score-head">
+            <span style="font-weight:700;text-transform:uppercase;font-size:0.82rem;letter-spacing:0.05em;">Indice de sortie</span>
+            <span class="tag-pill" id="weather-label">Météo</span>
+          </div>
+          <div class="score-big" id="global-score">--%</div>
+          <div class="metrics-grid">
+            <div class="metric-box">Température<strong id="m-temp">--°C</strong></div>
+            <div class="metric-box">Vent<strong id="m-wind">-- km/h</strong></div>
+            <div class="metric-box">Humidité / Pluie<strong id="m-rain">--</strong></div>
+            <div class="metric-box">Moment<strong id="m-moment">--</strong></div>
+          </div>
+        </aside>
+      </section>
+
+      <!-- Contrôles météo, heure, milieux -->
+      <section class="control-bar">
+        <div class="control-row">
+          <span class="control-label">Météo :</span>
+          <button type="button" class="btn-sm" data-scenario="live">📡 Météo réelle</button>
+          <button type="button" class="btn-sm" data-scenario="spring">🌸 Printemps doux</button>
+          <button type="button" class="btn-sm" data-scenario="summer">☀️ Été chaud</button>
+          <button type="button" class="btn-sm" data-scenario="autumn">🌧️ Automne humide</button>
+          <button type="button" class="btn-sm" data-scenario="winter">❄️ Hiver frais</button>
+          <select id="moment-select" class="punch-select" aria-label="Moment de la journée">
+            <option value="auto">Heure réelle</option>
+            <option value="aube">Aube (5h–8h)</option>
+            <option value="matin">Matin (8h–12h)</option>
+            <option value="aprem">Après-midi (12h–18h)</option>
+            <option value="crepuscule">Crépuscule (18h–21h)</option>
+            <option value="nuit">Nuit (21h–5h)</option>
+          </select>
+        </div>
+
+        <div class="control-row">
+          <span class="control-label">Milieux :</span>
+          <button type="button" class="btn-sm" data-env-filter="all">Tous</button>
+          <span id="app-env-buttons" style="display:contents;"></span>
+        </div>
+      </section>
+
+      <!-- Espèces + Carte -->
+      <section class="main-grid">
+        <div>
+          <div class="section-head">
+            <h3>Espèces à espérer (<span id="species-count">0</span>)</h3>
+            <span style="font-size:0.85rem;font-weight:700;">Triées par probabilité</span>
+          </div>
+          <div class="control-row" id="group-filters" style="margin-bottom:14px;"></div>
+          <div class="species-grid" id="species-grid"></div>
+        </div>
+
+        <aside class="map-card">
+          <div class="section-head" style="margin-bottom:4px;">
+            <h3 style="font-size:1.3rem;">Carte des milieux</h3>
+            <span class="tag-pill sky" style="font-size:0.75rem;">Esri Topo</span>
+          </div>
+          <p style="font-size:0.84rem;font-weight:500;">Cliquez sur un repère en Picardie pour explorer son milieu.</p>
+          <div id="map"></div>
+          <div class="map-info" id="map-info">
+            <strong>Explorez la carte</strong>
+            Les espèces sensibles ne sont jamais géolocalisées précisément afin de préserver la faune et la flore.
+          </div>
+        </aside>
+      </section>
+
+      <footer class="ethics-banner">
+        <span style="font-size:1.8rem;">🦉</span>
+        <div>
+          <strong>Charte Météo-Nature : observer sans déranger</strong><br />
+          Restez sur les sentiers, gardez vos distances (300 m pour les phoques en Baie de Somme), ne touchez pas aux amphibiens et n'utilisez jamais de flash ou d'enregistrement sonore pour attirer un oiseau.
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ================== MODALE DÉTAIL ESPÈCE ================== -->
+  <div id="species-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="modal-close" aria-label="Fermer">×</button>
+      <div class="modal-header">
+        <div class="modal-emoji" id="modal-emoji">🌿</div>
+        <div>
+          <h3 id="modal-title" style="font-size:1.55rem;"></h3>
+          <p id="modal-latin" style="font-style:italic;font-size:0.92rem;opacity:0.8;"></p>
+          <span class="tag-pill green" id="modal-score" style="margin-top:6px;"></span>
+        </div>
+      </div>
+
+      <div class="modal-block">
+        <h4>Milieux & calendrier</h4>
+        <p id="modal-habitat"></p>
+        <p id="modal-season" style="margin-top:4px;font-weight:700;"></p>
+      </div>
+
+      <div class="modal-block">
+        <h4>Déclencheurs météo du jour</h4>
+        <p id="modal-weather"></p>
+      </div>
+
+      <div class="modal-block ethic">
+        <h4>Conseil d'observation éthique</h4>
+        <p id="modal-advice"></p>
+        <p id="modal-sensitive" style="margin-top:6px;font-weight:700;"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       1. DONNÉES : MILIEUX, SCÉNARIOS, SITES & 30 ESPÈCES PICARDES
+       ============================================================ */
+    const ENVIRONMENTS = [
+      { id: 'foret', label: 'Forêt & sous-bois', emoji: '🌲', desc: 'Hêtraies, chênaies, allées ombragées' },
+      { id: 'littoral', label: 'Littoral & Baie', emoji: '🌊', desc: 'Estuaires, dunes, vasières salées' },
+      { id: 'zone_humide', label: 'Zone humide', emoji: '🦆', desc: 'Marais, étangs, rivières, fossés' },
+      { id: 'jardin_urbain', label: 'Jardin urbain', emoji: '🏙️', desc: 'Squares, parcs, balcons, vieux murs' },
+      { id: 'jardin_rural', label: 'Jardin rural', emoji: '🏡', desc: 'Haies, vergers, potagers, villages' },
+      { id: 'champs', label: 'Champs & plaines', emoji: '🌾', desc: 'Lisières, talus, coteaux calcaires' }
+    ];
+
+    const ENV_MAP = Object.fromEntries(ENVIRONMENTS.map(e => [e.id, e]));
+
+    const MONTHS_FR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+    const MOMENT_META = {
+      aube: { label: 'Aube', icon: '🌅' },
+      matin: { label: 'Matin', icon: '🌤️' },
+      aprem: { label: 'Après-midi', icon: '☀️' },
+      crepuscule: { label: 'Crépuscule', icon: '🌇' },
+      nuit: { label: 'Nuit', icon: '🌙' }
+    };
+
+    const SCENARIOS = {
+      spring: { label: 'Printemps doux', month: 4, temp: 15, wind: 11, rain: 0.2, humid: 62, sky: 'soleil', moment: 'matin' },
+      summer: { label: 'Été chaud', month: 7, temp: 24, wind: 8, rain: 0, humid: 48, sky: 'soleil', moment: 'aprem' },
+      autumn: { label: 'Automne humide', month: 10, temp: 12, wind: 14, rain: 4.5, humid: 88, sky: 'pluie', moment: 'crepuscule' },
+      winter: { label: 'Hiver frais', month: 12, temp: 5, wind: 12, rain: 0.1, humid: 76, sky: 'couvert', moment: 'matin' }
+    };
+
+    const MAP_SITES = [
+      { name: 'Forêt de Compiègne', env: 'foret', lat: 49.383, lon: 2.868, desc: 'Grande hêtraie-chênaie riche en mammifères, rapaces nocturnes et floraison printanière.' },
+      { name: 'Forêt de Retz', env: 'foret', lat: 49.245, lon: 3.120, desc: 'Vaste massif forestier de l’Aisne propice aux amphibiens et aux champignons d’automne.' },
+      { name: 'Forêt de Chantilly', env: 'foret', lat: 49.172, lon: 2.482, desc: 'Allées forestières idéales pour écouter le pic épeiche ou croiser l’écureuil roux.' },
+      { name: 'Baie de Somme', env: 'littoral', lat: 50.214, lon: 1.564, desc: 'Estuaire emblématique : reposoirs de phoques à marée basse et prés salés à salicorne.' },
+      { name: 'Marais de Sacy', env: 'zone_humide', lat: 49.342, lon: 2.556, desc: 'Vaste zone humide de l’Oise abritant hérons, martins-pêcheurs, grenouilles et libellules.' },
+      { name: 'Étangs de la Haute-Somme', env: 'zone_humide', lat: 49.935, lon: 2.895, desc: 'Mosaïque d’eaux calmes et de roselières appréciée des oiseaux d’eau.' },
+      { name: 'Coteaux du Soissonnais', env: 'champs', lat: 49.365, lon: 3.375, desc: 'Pelouses sèches et bords de cultures favorables aux papillons et à la mante religieuse.' },
+      { name: 'Plaine du Santerre', env: 'champs', lat: 49.840, lon: 2.750, desc: 'Grands horizons agricoles survolés par les grues cendrées durant leurs migrations.' },
+      { name: 'Parc urbain d’Amiens', env: 'jardin_urbain', lat: 49.894, lon: 2.295, desc: 'Jardins publics, murets et arbres d’alignement parfaits pour mésanges, hérissons et lézards.' },
+      { name: 'Haies et vergers de l’Oise', env: 'jardin_rural', lat: 49.145, lon: 2.805, desc: 'Paysage de jardins villageois favorable aux pollinisateurs, citrons et chouettes hulottes.' }
+    ];
+
+    const SPECIES = [
+      // Mammifères (6)
+      { id: 'cerf', nom: 'Cerf élaphe', latin: 'Cervus elaphus', emoji: '🦌', groupe: 'Mammifère', milieux: ['foret'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [9,10], moments: ['aube','crepuscule','nuit'], tMin: 0, tMax: 24, pluie: 'indiff', ventMax: 25, soleil: 'indiff', sensible: true, conseil: 'Restez sur les chemins forestiers et gardez le silence, surtout pendant la période du brame.' },
+      { id: 'chevreuil', nom: 'Chevreuil', latin: 'Capreolus capreolus', emoji: '🦌', groupe: 'Mammifère', milieux: ['foret','champs','jardin_rural'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [4,5,9], moments: ['aube','crepuscule'], tMin: -2, tMax: 25, pluie: 'indiff', ventMax: 22, soleil: 'couvert', sensible: false, conseil: 'Avancez lentement face au vent et figez-vous si l’animal lève la tête vers vous.' },
+      { id: 'phoque', nom: 'Phoque veau-marin', latin: 'Phoca vitulina', emoji: '🦭', groupe: 'Mammifère', milieux: ['littoral'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [6,7,8], moments: ['matin','aprem'], tMin: 0, tMax: 28, pluie: 'non', ventMax: 30, soleil: 'indiff', sensible: true, conseil: 'Respectez impérativement 300 m de distance sur les bancs de sable à marée basse pour ne pas provoquer la fuite vers l’eau.' },
+      { id: 'ecureuil', nom: 'Écureuil roux', latin: 'Sciurus vulgaris', emoji: '🐿️', groupe: 'Mammifère', milieux: ['foret','jardin_urbain','jardin_rural'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [9,10,11], moments: ['matin','aprem'], tMin: 0, tMax: 26, pluie: 'non', ventMax: 28, soleil: 'soleil', sensible: false, conseil: 'Guettez les bruits de grignotage dans les branches et observez sans le nourrir.' },
+      { id: 'herisson', nom: 'Hérisson d’Europe', latin: 'Erinaceus europaeus', emoji: '🦔', groupe: 'Mammifère', milieux: ['jardin_urbain','jardin_rural','champs'], mois: [3,4,5,6,7,8,9,10,11], pic: [5,6,7,8,9], moments: ['crepuscule','nuit'], tMin: 10, tMax: 26, pluie: 'indiff', ventMax: 25, soleil: 'indiff', sensible: false, conseil: 'Laissez un passage sous vos clôtures, roulez doucement la nuit et ne déplacez jamais un individu en bonne santé.' },
+      { id: 'renard', nom: 'Renard roux', latin: 'Vulpes vulpes', emoji: '🦊', groupe: 'Mammifère', milieux: ['foret','champs','jardin_rural','littoral'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [1,2], moments: ['aube','crepuscule','nuit'], tMin: -4, tMax: 22, pluie: 'non', ventMax: 25, soleil: 'indiff', sensible: false, conseil: 'Scrutez les lisières aux jumelles à bonne distance sans approcher les terriers.' },
+
+      // Oiseaux (6)
+      { id: 'pic', nom: 'Pic épeiche', latin: 'Dendrocopos major', emoji: '🐦', groupe: 'Oiseau', milieux: ['foret','jardin_urbain','jardin_rural'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [2,3,4], moments: ['aube','matin','aprem'], tMin: -2, tMax: 26, pluie: 'non', ventMax: 22, soleil: 'soleil', sensible: false, conseil: 'Repérez-le d’abord au son sec de son tambourinage avant de balayer les troncs du regard.' },
+      { id: 'martin', nom: 'Martin-pêcheur', latin: 'Alcedo atthis', emoji: '💎', groupe: 'Oiseau', milieux: ['zone_humide'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [4,5,8,9], moments: ['aube','matin','aprem'], tMin: 2, tMax: 28, pluie: 'non', ventMax: 20, soleil: 'soleil', sensible: true, conseil: 'Restez discret et immobile sur la berge : son vol éclair bleu turquoise trahit vite sa présence.' },
+      { id: 'grue', nom: 'Grue cendrée', latin: 'Grus grus', emoji: '🕊️', groupe: 'Oiseau', milieux: ['champs','zone_humide','littoral'], mois: [1,2,3,10,11,12], pic: [2,3,11], moments: ['aube','matin','aprem','crepuscule'], tMin: -5, tMax: 18, pluie: 'non', ventMax: 35, soleil: 'indiff', sensible: true, conseil: 'Levez les yeux pour repérer les vols en V et gardez vos distances lorsqu’elles se reposent au sol.' },
+      { id: 'heron', nom: 'Héron cendré', latin: 'Ardea cinerea', emoji: '🪿', groupe: 'Oiseau', milieux: ['zone_humide','littoral'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [3,4,5,9], moments: ['aube','matin','aprem','crepuscule'], tMin: 0, tMax: 30, pluie: 'indiff', ventMax: 32, soleil: 'indiff', sensible: false, conseil: 'Ne vous approchez pas des colonies de nidification dans les arbres au printemps.' },
+      { id: 'mesange', nom: 'Mésange bleue', latin: 'Cyanistes caeruleus', emoji: '🐤', groupe: 'Oiseau', milieux: ['jardin_urbain','jardin_rural','foret'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [1,2,3,12], moments: ['aube','matin','aprem'], tMin: -8, tMax: 26, pluie: 'non', ventMax: 26, soleil: 'soleil', sensible: false, conseil: 'En hiver, nettoyez régulièrement les mangeoires pour éviter la transmission de maladies.' },
+      { id: 'chouette', nom: 'Chouette hulotte', latin: 'Strix aluco', emoji: '🦉', groupe: 'Oiseau', milieux: ['foret','jardin_rural','jardin_urbain'], mois: [1,2,3,4,5,6,7,8,9,10,11,12], pic: [1,2,10,11,12], moments: ['crepuscule','nuit'], tMin: -3, tMax: 22, pluie: 'non', ventMax: 18, soleil: 'indiff', sensible: true, conseil: 'Écoutez-la sans jamais utiliser d’enregistrement sonore (repasse) ni de lampe puissante ou flash.' },
+
+      // Amphibiens & Reptiles (4)
+      { id: 'salamandre', nom: 'Salamandre tachetée', latin: 'Salamandra salamandra', emoji: '🦎', groupe: 'Amphibien', milieux: ['foret','zone_humide'], mois: [3,4,5,9,10,11], pic: [4,10], moments: ['crepuscule','nuit'], tMin: 6, tMax: 18, pluie: 'oui', ventMax: 25, soleil: 'couvert', sensible: true, conseil: 'Sa peau est très perméable : admirez-la uniquement avec les yeux sans jamais la manipuler.' },
+      { id: 'grenouille', nom: 'Grenouille verte', latin: 'Pelophylax sp.', emoji: '🐸', groupe: 'Amphibien', milieux: ['zone_humide','jardin_rural'], mois: [4,5,6,7,8,9], pic: [5,6,7], moments: ['matin','aprem','crepuscule'], tMin: 16, tMax: 32, pluie: 'indiff', ventMax: 22, soleil: 'soleil', sensible: false, conseil: 'Approchez sans gestes brusques pour observer les mâles chanter sans déclencher leur fuite.' },
+      { id: 'crapaud', nom: 'Crapaud commun', latin: 'Bufo bufo', emoji: '🐸', groupe: 'Amphibien', milieux: ['foret','zone_humide','jardin_rural','jardin_urbain'], mois: [2,3,4,5,6,7,8,9,10], pic: [2,3], moments: ['crepuscule','nuit'], tMin: 5, tMax: 19, pluie: 'oui', ventMax: 25, soleil: 'couvert', sensible: false, conseil: 'Redoublez de vigilance sur les petites routes humides en fin d’hiver lors de ses migrations.' },
+      { id: 'lezard', nom: 'Lézard des murailles', latin: 'Podarcis muralis', emoji: '🦎', groupe: 'Reptile', milieux: ['jardin_urbain','jardin_rural','champs'], mois: [3,4,5,6,7,8,9,10], pic: [5,6,7,8], moments: ['matin','aprem'], tMin: 15, tMax: 34, pluie: 'non', ventMax: 20, soleil: 'soleil', sensible: false, conseil: 'Ne tentez jamais de l’attraper : il pourrait sacrifier sa queue pour s’échapper.' },
+
+      // Insectes (6)
+      { id: 'paon', nom: 'Paon-du-jour', latin: 'Aglais io', emoji: '🦋', groupe: 'Insecte', milieux: ['jardin_urbain','jardin_rural','champs'], mois: [3,4,5,6,7,8,9,10], pic: [7,8], moments: ['matin','aprem'], tMin: 16, tMax: 33, pluie: 'non', ventMax: 15, soleil: 'soleil', sensible: false, conseil: 'Conserver une touffe d’orties au fond du jardin offre le gîte et le couvert à ses chenilles.' },
+      { id: 'citron', nom: 'Citron', latin: 'Gonepteryx rhamni', emoji: '🦋', groupe: 'Insecte', milieux: ['foret','jardin_rural','jardin_urbain'], mois: [2,3,4,5,6,7,8,9,10], pic: [3,4], moments: ['matin','aprem'], tMin: 12, tMax: 30, pluie: 'non', ventMax: 18, soleil: 'soleil', sensible: false, conseil: 'L’un des tout premiers papillons visibles dès les belles journées douces de sortie d’hiver.' },
+      { id: 'lucane', nom: 'Lucane cerf-volant', latin: 'Lucanus cervus', emoji: '🪲', groupe: 'Insecte', milieux: ['foret','jardin_rural'], mois: [5,6,7,8], pic: [6,7], moments: ['crepuscule'], tMin: 18, tMax: 30, pluie: 'non', ventMax: 16, soleil: 'indiff', sensible: true, conseil: 'Espèce protégée : laissez vieillir le bois mort et les souches de chênes nécessaires aux larves.' },
+      { id: 'libellule', nom: 'Libellule déprimée', latin: 'Libellula depressa', emoji: '🪰', groupe: 'Insecte', milieux: ['zone_humide','jardin_rural'], mois: [4,5,6,7,8], pic: [5,6], moments: ['matin','aprem'], tMin: 19, tMax: 34, pluie: 'non', ventMax: 12, soleil: 'soleil', sensible: false, conseil: 'Évitez de piétiner les herbes de la berge où les larves achèvent leur métamorphose.' },
+      { id: 'mante', nom: 'Mante religieuse', latin: 'Mantis religiosa', emoji: '🦗', groupe: 'Insecte', milieux: ['champs'], mois: [7,8,9,10], pic: [8,9], moments: ['matin','aprem'], tMin: 21, tMax: 36, pluie: 'non', ventMax: 16, soleil: 'soleil', sensible: false, conseil: 'Repérez-la immobile sur les hautes herbes chaudes des talus et ne la déplacez pas.' },
+      { id: 'bourdon', nom: 'Bourdon terrestre', latin: 'Bombus terrestris', emoji: '🐝', groupe: 'Insecte', milieux: ['jardin_urbain','jardin_rural','champs'], mois: [2,3,4,5,6,7,8,9,10], pic: [4,5,6,7], moments: ['matin','aprem'], tMin: 8, tMax: 30, pluie: 'non', ventMax: 24, soleil: 'indiff', sensible: false, conseil: 'Laissez fleurir les trèfles et pissenlits qui constituent ses ressources clés au printemps.' },
+
+      // Flore & Champignons (8)
+      { id: 'perceneige', nom: 'Perce-neige', latin: 'Galanthus nivalis', emoji: '🤍', groupe: 'Flore', milieux: ['foret','jardin_urbain','jardin_rural'], mois: [1,2,3], pic: [2], moments: ['aube','matin','aprem','crepuscule','nuit'], tMin: -4, tMax: 14, pluie: 'indiff', ventMax: 45, soleil: 'indiff', sensible: false, conseil: 'Ne déterrez jamais les bulbes en milieu naturel afin de préserver les stations anciennes.' },
+      { id: 'jacinthe', nom: 'Jacinthe des bois', latin: 'Hyacinthoides non-scripta', emoji: '🪻', groupe: 'Flore', milieux: ['foret'], mois: [4,5], pic: [4], moments: ['aube','matin','aprem','crepuscule','nuit'], tMin: 6, tMax: 22, pluie: 'indiff', ventMax: 45, soleil: 'indiff', sensible: true, conseil: 'Marchez strictement sur les sentiers : écraser les tiges compromet les bulbes pour plusieurs saisons.' },
+      { id: 'anemone', nom: 'Anémone sylvie', latin: 'Anemone nemorosa', emoji: '🌼', groupe: 'Flore', milieux: ['foret'], mois: [3,4,5], pic: [4], moments: ['matin','aprem'], tMin: 10, tMax: 22, pluie: 'non', ventMax: 40, soleil: 'soleil', sensible: false, conseil: 'Ses pétales s’ouvrent avec le soleil et se referment sous la pluie : admirez-la sans la cueillir.' },
+      { id: 'muguet', nom: 'Muguet de mai', latin: 'Convallaria majalis', emoji: '🔔', groupe: 'Flore', milieux: ['foret'], mois: [4,5,6], pic: [5], moments: ['aube','matin','aprem','crepuscule','nuit'], tMin: 10, tMax: 24, pluie: 'indiff', ventMax: 40, soleil: 'indiff', sensible: false, conseil: 'Si vous cueillez quelques brins, n’arrachez pas les racines ; plante toxique à ne pas ingérer.' },
+      { id: 'coquelicot', nom: 'Coquelicot', latin: 'Papaver rhoeas', emoji: '🌺', groupe: 'Flore', milieux: ['champs','jardin_rural'], mois: [5,6,7,8], pic: [6], moments: ['aube','matin','aprem','crepuscule'], tMin: 13, tMax: 32, pluie: 'non', ventMax: 35, soleil: 'soleil', sensible: false, conseil: 'Fleur éphémère qui fane dès la cueillette : laissez-la embellir les bordures de champs.' },
+      { id: 'salicorne', nom: 'Salicorne', latin: 'Salicornia europaea', emoji: '🌱', groupe: 'Flore', milieux: ['littoral'], mois: [5,6,7,8,9,10], pic: [6,7,8], moments: ['aube','matin','aprem','crepuscule'], tMin: 10, tMax: 30, pluie: 'non', ventMax: 40, soleil: 'indiff', sensible: true, conseil: 'Cueillette encadrée en Baie de Somme : renseignez-vous sur les zones et quotas autorisés avant tout prélèvement.' },
+      { id: 'cepe', nom: 'Cèpe de Bordeaux', latin: 'Boletus edulis', emoji: '🍄', groupe: 'Champignon', milieux: ['foret'], mois: [8,9,10,11], pic: [9,10], moments: ['aube','matin','aprem','crepuscule'], tMin: 8, tMax: 20, pluie: 'oui', ventMax: 40, soleil: 'couvert', sensible: false, conseil: 'Coupez proprement sans ratisser la litière et transportez votre récolte dans un panier aéré.' },
+      { id: 'amanite', nom: 'Amanite tue-mouches', latin: 'Amanita muscaria', emoji: '🍄', groupe: 'Champignon', milieux: ['foret'], mois: [8,9,10,11], pic: [9,10], moments: ['aube','matin','aprem','crepuscule'], tMin: 7, tMax: 18, pluie: 'oui', ventMax: 40, soleil: 'couvert', sensible: false, conseil: 'Champignon toxique mais utile aux arbres : ne le piétinez pas et ne le shootez jamais.' }
+    ];
+
+    /* ============================================================
+       2. ÉTAT DE L'APPLICATION
+       ============================================================ */
+    const state = {
+      drawerMode: 'env', // 'env' | 'both'
+      selectedEnvs: ['foret'], // [] = tous
+      useGeo: false,
+      locationName: 'Picardie (repère par défaut)',
+      lat: 49.417,
+      lon: 2.826,
+      scenario: 'live', // 'live' | 'spring' | 'summer' | 'autumn' | 'winter'
+      momentOverride: 'auto',
+      groupFilter: 'Toutes',
+      liveWeather: null,
+      map: null,
+      userMarker: null,
+      siteMarkers: []
+    };
+
+    /* ============================================================
+       3. DATE, HEURE & MÉTÉO (OPEN-METEO)
+       ============================================================ */
+    function getMomentFromHour(hour) {
+      if (hour >= 5 && hour < 8) return 'aube';
+      if (hour >= 8 && hour < 12) return 'matin';
+      if (hour >= 12 && hour < 18) return 'aprem';
+      if (hour >= 18 && hour < 21) return 'crepuscule';
+      return 'nuit';
+    }
+
+    function updateClocks() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      const shortDate = now.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+      const timeStr = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+      const momentKey = getActiveMoment(now);
+      const m = MOMENT_META[momentKey];
+
+      const landingClock = document.getElementById('landing-clock');
+      if (landingClock) landingClock.textContent = `${dateStr} • ${timeStr} (${m.label})`;
+
+      const appClock = document.getElementById('app-clock');
+      const appIcon = document.getElementById('app-moment-icon');
+      if (appClock) appClock.textContent = `${shortDate} • ${timeStr} (${m.label})`;
+      if (appIcon) appIcon.textContent = m.icon;
+    }
+
+    function decodeWMO(code) {
+      if (code === 0) return { label: 'Ciel dégagé', sky: 'soleil', icon: '☀️' };
+      if (code <= 2) return { label: 'Peu nuageux', sky: 'soleil', icon: '🌤️' };
+      if (code === 3 || code === 45 || code === 48) return { label: 'Couvert / brume', sky: 'couvert', icon: '☁️' };
+      if (code >= 51 && code <= 67) return { label: 'Pluie / bruine', sky: 'pluie', icon: '🌧️' };
+      if (code >= 71 && code <= 77) return { label: 'Neige', sky: 'couvert', icon: '❄️' };
+      if (code >= 80 && code <= 82) return { label: 'Averses', sky: 'pluie', icon: '🌦️' };
+      if (code >= 95) return { label: 'Orage', sky: 'pluie', icon: '⛈️' };
+      return { label: 'Variable', sky: 'couvert', icon: '⛅' };
+    }
+
+    async function fetchOpenMeteo(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=precipitation_sum&timezone=auto&forecast_days=1`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Erreur réseau Open-Meteo');
+      const data = await res.json();
+      const c = data.current;
+      const wmo = decodeWMO(c.weather_code ?? 3);
+      const rainDay = (data.daily && data.daily.precipitation_sum && data.daily.precipitation_sum[0]) || 0;
+      return {
+        label: wmo.label,
+        icon: wmo.icon,
+        sky: wmo.sky,
+        month: new Date().getMonth() + 1,
+        temp: Math.round(c.temperature_2m),
+        wind: Math.round(c.wind_speed_10m),
+        rain: Number((c.precipitation || rainDay || 0).toFixed(1)),
+        humid: Math.round(c.relative_humidity_2m || 65),
+        source: 'Open-Meteo'
+      };
+    }
+
+    function getActiveMoment(now = new Date()) {
+      if (state.momentOverride !== 'auto') return state.momentOverride;
+      if (state.scenario !== 'live') return SCENARIOS[state.scenario].moment;
+      return getMomentFromHour(now.getHours());
+    }
+
+    function getActiveContext() {
+      const now = new Date();
+      if (state.scenario !== 'live') {
+        const sc = SCENARIOS[state.scenario];
+        return {
+          ...sc,
+          icon: sc.sky === 'soleil' ? '☀️' : (sc.sky === 'pluie' ? '🌧️' : '☁️'),
+          moment: getActiveMoment(now),
+          source: 'Scénario simulé'
+        };
+      }
+      if (state.liveWeather) {
+        return { ...state.liveWeather, moment: getActiveMoment(now) };
+      }
+      return {
+        label: 'Météo de repli',
+        icon: '⛅',
+        sky: 'couvert',
+        month: now.getMonth() + 1,
+        temp: 7,
+        wind: 14,
+        rain: 0.4,
+        humid: 78,
+        moment: getActiveMoment(now),
+        source: 'Estimation hors-ligne'
+      };
+    }
+
+    /* ============================================================
+       4. MOTEUR PRÉDICTIF (SCORE PAR ESPÈCE)
+       ============================================================ */
+    function scoreSpecies(sp, ctx) {
+      let score = 42;
+      const inSeason = sp.mois.includes(ctx.month);
+      const inPeak = sp.pic.includes(ctx.month);
+
+      if (inPeak) score += 28;
+      else if (inSeason) score += 16;
+      else score -= 32;
+
+      if (sp.moments.includes(ctx.moment)) score += 14;
+      else score -= 16;
+
+      if (ctx.temp >= sp.tMin && ctx.temp <= sp.tMax) score += 14;
+      else {
+        const dist = ctx.temp < sp.tMin ? sp.tMin - ctx.temp : ctx.temp - sp.tMax;
+        score -= Math.min(26, dist * 2.8);
+      }
+
+      const isWet = ctx.rain >= 0.5 || ctx.humid >= 80 || ctx.sky === 'pluie';
+      if (sp.pluie === 'oui') score += isWet ? 16 : -14;
+      if (sp.pluie === 'non') score += ctx.sky === 'pluie' ? -16 : 6;
+
+      if (sp.soleil === 'soleil') score += ctx.sky === 'soleil' ? 10 : -9;
+      if (sp.soleil === 'couvert') score += ctx.sky !== 'soleil' ? 6 : -3;
+
+      if (ctx.wind <= sp.ventMax) score += 5;
+      else score -= 12;
+
+      score = Math.round(Math.max(5, Math.min(98, score)));
+      return { score, inSeason, inPeak };
+    }
+
+    function getFilteredSpecies(ctx) {
+      return SPECIES
+        .filter(sp => {
+          const matchEnv = state.selectedEnvs.length === 0 || sp.milieux.some(m => state.selectedEnvs.includes(m));
+          const matchGroup = state.groupFilter === 'Toutes' || sp.groupe === state.groupFilter;
+          return matchEnv && matchGroup;
+        })
+        .map(sp => ({ ...sp, result: scoreSpecies(sp, ctx) }))
+        .sort((a, b) => b.result.score - a.result.score);
+    }
+
+    /* ============================================================
+       5. GÉOLOCALISATION
+       ============================================================ */
+    function requestGeo() {
+      return new Promise(resolve => {
+        if (!navigator.geolocation) {
+          resolve({ ok: false, msg: 'Géolocalisation non supportée : repli sur Compiègne (Picardie).' });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos => resolve({
+            ok: true,
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+            msg: `Position active (${pos.coords.latitude.toFixed(2)}°N, ${pos.coords.longitude.toFixed(2)}°E)`
+          }),
+          () => resolve({ ok: false, msg: 'Position refusée ou indisponible : repli sur Amiens / Picardie.' }),
+          { enableHighAccuracy: false, timeout: 7000 }
+        );
+      });
+    }
+
+    /* ============================================================
+       6. CARTE LEAFLET + ESRI WORLD TOPO (SANS CLÉ API)
+       ============================================================ */
+    function initOrUpdateMap() {
+      const container = document.getElementById('map');
+      if (!container || typeof L === 'undefined') {
+        if (container) {
+          container.innerHTML = '<div style="padding:20px;font-weight:700;">Carte indisponible hors-ligne. Rechargez avec une connexion Internet pour afficher le fond Esri Topo.</div>';
+        }
+        return;
+      }
+
+      try {
+        if (!state.map) {
+          state.map = L.map('map').setView([49.65, 2.55], 8);
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 18
+          }).addTo(state.map);
+
+          MAP_SITES.forEach(site => {
+            const env = ENV_MAP[site.env];
+            const icon = L.divIcon({
+              className: 'custom-pin',
+              html: `<div style="width:34px;height:34px;border-radius:50%;border:2.5px solid #112218;background:#ffd43b;display:grid;place-items:center;font-size:17px;box-shadow:2px 2px 0 #112218;">${env.emoji}</div>`,
+              iconSize: [34, 34],
+              iconAnchor: [17, 17]
+            });
+            const marker = L.marker([site.lat, site.lon], { icon }).addTo(state.map);
+            marker.on('click', () => {
+              const info = document.getElementById('map-info');
+              info.innerHTML = `<strong>${env.emoji} ${site.name}</strong>${site.desc}<br /><button type="button" class="btn-sm" id="btn-map-env" style="margin-top:8px;">Filtrer sur « ${env.label} »</button>`;
+              const btn = document.getElementById('btn-map-env');
+              if (btn) {
+                btn.addEventListener('click', () => {
+                  state.selectedEnvs = [site.env];
+                  renderApp();
+                });
+              }
+            });
+            state.siteMarkers.push({ site, marker });
+          });
+        }
+
+        if (state.userMarker) {
+          state.map.removeLayer(state.userMarker);
+          state.userMarker = null;
+        }
+        if (state.useGeo) {
+          const pin = L.divIcon({
+            className: 'user-pin',
+            html: '<div style="width:20px;height:20px;border-radius:50%;border:3px solid #112218;background:#ff5e3a;box-shadow:0 0 0 6px rgba(255,94,58,0.28);"></div>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          });
+          state.userMarker = L.marker([state.lat, state.lon], { icon: pin }).addTo(state.map);
+          state.map.setView([state.lat, state.lon], 10);
+        }
+
+        setTimeout(() => {
+          if (state.map) state.map.invalidateSize();
+        }, 160);
+      } catch (err) {
+        container.innerHTML = '<div style="padding:20px;font-weight:700;">Impossible d’initialiser la carte pour le moment.</div>';
+      }
+    }
+
+    /* ============================================================
+       7. RENDU DE L'INTERFACE
+       ============================================================ */
+    function renderLandingEnvGrid() {
+      const grid = document.getElementById('landing-env-grid');
+      grid.innerHTML = '';
+      ENVIRONMENTS.forEach(env => {
+        const active = state.selectedEnvs.includes(env.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `env-tile${active ? ' active' : ''}`;
+        btn.innerHTML = `<span class="e-ico">${env.emoji}</span><strong>${env.label}</strong><small>${env.desc}</small>`;
+        btn.addEventListener('click', () => {
+          if (state.selectedEnvs.includes(env.id)) {
+            state.selectedEnvs = state.selectedEnvs.filter(id => id !== env.id);
+          } else {
+            state.selectedEnvs.push(env.id);
+          }
+          renderLandingEnvGrid();
+        });
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderApp() {
+      updateClocks();
+      const ctx = getActiveContext();
+      const speciesList = getFilteredSpecies(ctx);
+      const top5 = speciesList.slice(0, 5);
+      const avgTop = top5.length ? Math.round(top5.reduce((s, x) => s + x.result.score, 0) / top5.length) : 0;
+
+      // Tags bulletin
+      const tagsEl = document.getElementById('bulletin-tags');
+      tagsEl.innerHTML = '';
+      const addTag = (txt, cls = '') => {
+        const s = document.createElement('span');
+        s.className = `tag-pill ${cls}`;
+        s.textContent = txt;
+        tagsEl.appendChild(s);
+      };
+      addTag(`📍 ${state.locationName}`, 'sky');
+      addTag(`📅 ${MONTHS_FR[ctx.month - 1]}`, 'plum');
+      if (state.selectedEnvs.length === 0) addTag('🌍 Tous les milieux', 'green');
+      else state.selectedEnvs.forEach(id => addTag(`${ENV_MAP[id].emoji} ${ENV_MAP[id].label}`, 'green'));
+
+      // Titre & texte bulletin
+      const topNames = speciesList.slice(0, 3).map(s => s.nom.toLowerCase());
+      const headline = document.getElementById('bulletin-headline');
+      const summary = document.getElementById('bulletin-summary');
+      const scorePanel = document.getElementById('score-panel');
+
+      if (avgTop >= 75) {
+        headline.textContent = 'Feu vert sauvage : sortez maintenant !';
+        scorePanel.style.background = '#00c46a';
+      } else if (avgTop >= 55) {
+        headline.textContent = 'Belles fenêtres d’observation aujourd’hui.';
+        scorePanel.style.background = '#ffd43b';
+      } else {
+        headline.textContent = 'Temps discret : ouvrez l’œil près des abris.';
+        scorePanel.style.background = '#38bdf8';
+      }
+
+      const mLabel = MOMENT_META[ctx.moment].label.toLowerCase();
+      summary.textContent = topNames.length
+        ? `Condition ${ctx.label.toLowerCase()} (${ctx.temp}°C, vent ${ctx.wind} km/h) en ${mLabel} : conditions les plus favorables pour repérer ${topNames.join(', ')}. Source : ${ctx.source}.`
+        : 'Aucune espèce ne correspond à ce filtre. Essayez d’élargir vos milieux ou groupes.';
+
+      document.getElementById('global-score').textContent = `${avgTop}%`;
+      document.getElementById('weather-label').textContent = `${ctx.icon} ${ctx.label}`;
+      document.getElementById('m-temp').textContent = `${ctx.temp}°C`;
+      document.getElementById('m-wind').textContent = `${ctx.wind} km/h`;
+      document.getElementById('m-rain').textContent = `${ctx.humid}% • ${ctx.rain} mm`;
+      document.getElementById('m-moment').textContent = `${MOMENT_META[ctx.moment].icon} ${MOMENT_META[ctx.moment].label}`;
+
+      // Boutons scénarios actifs
+      document.querySelectorAll('[data-scenario]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.scenario === state.scenario);
+      });
+
+      // Boutons milieux dans l'app
+      document.querySelector('[data-env-filter="all"]').classList.toggle('active', state.selectedEnvs.length === 0);
+      const envRow = document.getElementById('app-env-buttons');
+      envRow.innerHTML = '';
+      ENVIRONMENTS.forEach(env => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn-sm${state.selectedEnvs.includes(env.id) ? ' active' : ''}`;
+        b.textContent = `${env.emoji} ${env.label}`;
+        b.addEventListener('click', () => {
+          if (state.selectedEnvs.includes(env.id)) {
+            state.selectedEnvs = state.selectedEnvs.filter(id => id !== env.id);
+          } else {
+            state.selectedEnvs.push(env.id);
+          }
+          renderApp();
+        });
+        envRow.appendChild(b);
+      });
+
+      // Filtres groupes
+      const groups = ['Toutes', 'Mammifère', 'Oiseau', 'Amphibien', 'Reptile', 'Insecte', 'Flore', 'Champignon'];
+      const grpRow = document.getElementById('group-filters');
+      grpRow.innerHTML = '';
+      groups.forEach(g => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn-sm${state.groupFilter === g ? ' active' : ''}`;
+        b.textContent = g;
+        b.addEventListener('click', () => {
+          state.groupFilter = g;
+          renderApp();
+        });
+        grpRow.appendChild(b);
+      });
+
+      // Grille d'espèces
+      const grid = document.getElementById('species-grid');
+      grid.innerHTML = '';
+      document.getElementById('species-count').textContent = speciesList.length;
+
+      if (speciesList.length === 0) {
+        grid.innerHTML = '<div class="empty-state">Aucune espèce trouvée avec cette combinaison. Cliquez sur « Tous » pour réafficher la liste.</div>';
+        return;
+      }
+
+      speciesList.forEach(sp => {
+        const sc = sp.result.score;
+        const level = sc >= 70 ? '' : (sc >= 45 ? 'mid' : 'low');
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'species-card';
+        card.innerHTML = `
+          <div class="sp-top">
+            <div class="sp-emoji">${sp.emoji}</div>
+            <span class="sp-score ${level}">${sc}%</span>
+          </div>
+          <div>
+            <div class="sp-name">${sp.nom}</div>
+            <div class="sp-latin">${sp.latin}</div>
+          </div>
+          <div class="score-bar-track"><div class="score-bar-fill ${level}" style="width:${sc}%"></div></div>
+          <div class="sp-badges">
+            <span class="mini-badge">${sp.groupe}</span>
+            ${sp.result.inPeak ? '<span class="mini-badge" style="background:#ffd43b;">Pic de saison</span>' : ''}
+            ${sp.sensible ? '<span class="mini-badge alert">Sensible</span>' : ''}
+          </div>
+        `;
+        card.addEventListener('click', () => openModal(sp, ctx));
+        grid.appendChild(card);
+      });
+    }
+
+    function openModal(sp, ctx) {
+      document.getElementById('modal-emoji').textContent = sp.emoji;
+      document.getElementById('modal-title').textContent = sp.nom;
+      document.getElementById('modal-latin').textContent = `${sp.latin} • ${sp.groupe}`;
+      document.getElementById('modal-score').textContent = `Probabilité actuelle : ${sp.result.score}%`;
+      document.getElementById('modal-habitat').textContent = `Milieux : ${sp.milieux.map(m => ENV_MAP[m].label).join(', ')}.`;
+      document.getElementById('modal-season').textContent = `Présence : ${sp.mois.map(m => MONTHS_FR[m - 1]).join(', ')} (pic : ${sp.pic.map(m => MONTHS_FR[m - 1]).join(', ')}).`;
+
+      const pluieTxt = sp.pluie === 'oui' ? 'apprécie l’humidité ou la pluie récente' : (sp.pluie === 'non' ? 'préfère un temps sec' : 'indifférente à la pluie');
+      const soleilTxt = sp.soleil === 'soleil' ? 'aime l’ensoleillement' : (sp.soleil === 'couvert' ? 'préfère un ciel couvert' : 'indifférente à l’ensoleillement');
+      document.getElementById('modal-weather').textContent = `Températures idéales : ${sp.tMin}°C à ${sp.tMax}°C • Vent max : ${sp.ventMax} km/h • ${pluieTxt} • ${soleilTxt}. Moments favorables : ${sp.moments.map(k => MOMENT_META[k].label).join(', ')}. (Actuellement : ${ctx.temp}°C, ${ctx.label.toLowerCase()}.)`;
+      document.getElementById('modal-advice').textContent = sp.conseil;
+      document.getElementById('modal-sensitive').textContent = sp.sensible
+        ? '🔒 Espèce sensible : sa localisation exacte reste masquée dans l’application.'
+        : '';
+
+      document.getElementById('species-modal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('species-modal').classList.add('hidden');
+    }
+
+    async function launchApp({ withGeo }) {
+      const landingStatus = document.getElementById('landing-status');
+      const drawerStatus = document.getElementById('drawer-status');
+      const showMsg = (el, text, warn = false) => {
+        el.textContent = text;
+        el.classList.toggle('warn', warn);
+        el.classList.remove('hidden');
+      };
+
+      if (withGeo) {
+        showMsg(drawerStatus, 'Recherche de votre position GPS...');
+        showMsg(landingStatus, 'Recherche de votre position GPS et de la météo locale...');
+        const g = await requestGeo();
+        if (g.ok) {
+          state.useGeo = true;
+          state.lat = g.lat;
+          state.lon = g.lon;
+          state.locationName = `Autour de moi (${g.lat.toFixed(2)}°N, ${g.lon.toFixed(2)}°E)`;
+        } else {
+          state.useGeo = false;
+          state.lat = 49.894;
+          state.lon = 2.295;
+          state.locationName = 'Picardie (repli sans GPS)';
+          showMsg(landingStatus, g.msg, true);
+        }
+      } else {
+        state.useGeo = false;
+        state.locationName = 'Picardie (par milieux)';
+      }
+
+      try {
+        state.liveWeather = await fetchOpenMeteo(state.lat, state.lon);
+        state.scenario = 'live';
+      } catch (e) {
+        state.liveWeather = null;
+      }
+
+      document.getElementById('landing-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+      renderApp();
+      initOrUpdateMap();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ============================================================
+       8. ÉVÉNEMENTS (TOUS LES BOUTONS)
+       ============================================================ */
+    document.addEventListener('DOMContentLoaded', () => {
+      updateClocks();
+      setInterval(updateClocks, 15000);
+
+      const drawer = document.getElementById('env-drawer');
+      const drawerTitle = document.getElementById('drawer-title');
+
+      document.getElementById('choose-env').addEventListener('click', () => {
+        state.drawerMode = 'env';
+        if (state.selectedEnvs.length === 0) state.selectedEnvs = ['foret'];
+        drawerTitle.textContent = '1. Choisissez votre environnement';
+        document.getElementById('btn-launch-drawer').textContent = 'Afficher mon bulletin →';
+        renderLandingEnvGrid();
+        drawer.classList.remove('hidden');
+        drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.getElementById('choose-geo').addEventListener('click', () => {
+        state.selectedEnvs = [];
+        launchApp({ withGeo: true });
+      });
+
+      document.getElementById('choose-both').addEventListener('click', () => {
+        state.drawerMode = 'both';
+        if (state.selectedEnvs.length === 0) state.selectedEnvs = ['foret'];
+        drawerTitle.textContent = 'Choisissez votre milieu + géolocalisation';
+        document.getElementById('btn-launch-drawer').textContent = 'Géolocaliser et voir mon bulletin →';
+        renderLandingEnvGrid();
+        drawer.classList.remove('hidden');
+        drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+
+      document.getElementById('btn-close-drawer').addEventListener('click', () => {
+        drawer.classList.add('hidden');
+      });
+
+      document.getElementById('btn-launch-drawer').addEventListener('click', () => {
+        launchApp({ withGeo: state.drawerMode === 'both' });
+      });
+
+      document.getElementById('btn-home').addEventListener('click', () => {
+        document.getElementById('app-view').classList.add('hidden');
+        document.getElementById('landing-view').classList.remove('hidden');
+        document.getElementById('landing-status').classList.add('hidden');
+        document.getElementById('drawer-status').classList.add('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.querySelectorAll('[data-scenario]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const sc = btn.dataset.scenario;
+          state.scenario = sc;
+          if (sc === 'live' && !state.liveWeather) {
+            try { state.liveWeather = await fetchOpenMeteo(state.lat, state.lon); } catch (e) {}
+          }
+          renderApp();
+        });
+      });
+
+      document.getElementById('moment-select').addEventListener('change', e => {
+        state.momentOverride = e.target.value;
+        renderApp();
+      });
+
+      document.querySelector('[data-env-filter="all"]').addEventListener('click', () => {
+        state.selectedEnvs = [];
+        renderApp();
+      });
+
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      document.getElementById('species-modal').addEventListener('click', e => {
+        if (e.target.id === 'species-modal') closeModal();
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeModal();
+      });
+    });
+  </script>
+</body>
+</html>
